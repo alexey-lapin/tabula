@@ -371,6 +371,37 @@ categories:
           - label: "Grafana"
             url: "https://grafana.example.com/d/{{env}}"
 
+  - name: "Variant Gradient"
+    cols: 6
+    accent: "#d4a5ff"
+    background: "linear-gradient(135deg, rgba(212, 165, 255, 0.18) 0%, rgba(93, 168, 255, 0.18) 100%)"
+    description: "Variant chips over a custom card background."
+    variants: [dev, uat, prd]
+    links:
+      - label: "Search API"
+        url: "https://search.{{env}}.example.com/swagger-ui"
+      - label: "Auth API"
+        url: "https://auth.{{env}}.example.com/swagger-ui"
+        description: "Tinted chips stay readable on the gradient"
+
+  - name: "Variant Transparent"
+    cols: 6
+    accent: "#5da8ff"
+    transparent: true
+    description: "The same chips with no panel behind them. The colorless variant falls back to the card accent."
+    variants: [dev, uat, prd]
+    links:
+      - label: "Gateway"
+        url: "https://gateway.{{env}}.example.com/"
+      - label: "Status Page"
+        url: "https://status.{{env}}.example.com/"
+        description: "The 'all' chip defines no color, so it uses the card accent"
+        variants:
+          - dev
+          - prd
+          - label: "all"
+            url: "https://status.example.com/"
+
   - name: "Empty"
     cols: 4
     description: "Just an empty card to show handling of no links or children."
