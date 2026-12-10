@@ -18,7 +18,7 @@ const variantDefs = data?.variantDefs ?? {};
 		{categories.length === 0 ? (
 			<section class="empty">No categories yet. Add some to src/data/links.yaml.</section>
 		) : (
-			<section class="grid" aria-label="Link categories">
+			<section class="grid" id="grid" aria-label="Link categories">
 				{categories.map((category) => (
 					<LinkCard category={category} parentVariantDefs={variantDefs} />
 				))}
@@ -26,6 +26,53 @@ const variantDefs = data?.variantDefs ?? {};
 		)}
 	</main>
 </Layout>
+
+<script>
+	// Packed layout. Without JS the flex flow below still works. With it, each card
+	// gets a column span from its content width and a row span from its measured
+	// height, and `dense` back-fills the holes that short cards leave.
+	const grid = document.getElementById('grid');
+	if (grid) {
+		const ROW = 2;
+		const cards = () => [...grid.children].filter((c) => c.childElementCount > 0) as HTMLElement[];
+
+		const pack = () => {
+			const list = cards();
+			grid.classList.remove('packed');
+			grid.classList.add('measuring');
+			const widths = list.map((c) => c.getBoundingClientRect().width);
+			grid.classList.remove('measuring');
+			grid.classList.add('packed');
+
+			const cs = getComputedStyle(grid);
+			const tracks = cs.gridTemplateColumns.split(' ').map(parseFloat);
+			const gap = parseFloat(cs.columnGap) || 0;
+			const colW = tracks[0];
+			list.forEach((c, i) => {
+				let span = Math.min(tracks.length, Math.max(1, Math.ceil((widths[i] + gap) / (colW + gap) - 0.02)));
+				// A card that needs most of the row takes all of it (no sliver column)
+				if (span > tracks.length / 2) span = tracks.length;
+				c.style.gridColumn = `span ${span}`;
+				c.style.gridRowEnd = '';
+			});
+			list.forEach((c) => {
+				const h = c.getBoundingClientRect().height;
+				c.style.gridRowEnd = `span ${Math.ceil((h + gap) / ROW)}`;
+			});
+		};
+
+		let lastW = 0;
+		let frame = 0;
+		new ResizeObserver(([entry]) => {
+			const w = entry.contentRect.width;
+			if (Math.abs(w - lastW) < 1) return;
+			lastW = w;
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(pack);
+		}).observe(grid);
+		document.fonts?.ready.then(pack);
+	}
+</script>
 
 <style>
 	.shell {
@@ -35,10 +82,29 @@ const variantDefs = data?.variantDefs ?? {};
 		gap: 32px;
 	}
 
+	/* Flow layout: each card starts at its content width, wraps to a new line
+	   instead of shrinking, and grows (weighted by cols) to fill the line.
+	   flex-start keeps short cards at their own height. */
 	.grid {
-		display: grid;
-		grid-template-columns: repeat(12, 1fr);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
 		gap: 18px;
+	}
+
+	.grid.measuring :global(.card) {
+		flex: none;
+		width: max-content;
+		max-width: none;
+	}
+
+	.grid.packed {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+		grid-auto-rows: 2px;
+		grid-auto-flow: dense;
+		row-gap: 0;
+		align-items: start;
 	}
 
 	.empty {

@@ -33,10 +33,29 @@ All commands are run from the root of the project:
 Edit `src/data/links.yaml` to add your own categories and links. Each category supports:
 
 - `name` - Category title
-- `cols` - Grid width (4, 6, 8, or 12)
+- `cols` - Relative width weight, used only when JavaScript is off (see Layout)
 - `accent` - Accent color (hex code)
 - `description` - Short description
 - `links` - Array of links with label, url, and description
+
+### Layout
+
+Cards are packed automatically, so you don't size them by hand:
+
+- Each card is as wide as its content needs (longest label plus chips), rounded up
+  to whole columns of at least 240px. Labels and chip groups never wrap mid-text.
+- Each card is as tall as its own content; a tall card no longer stretches the
+  rest of its row.
+- Later cards move up into gaps left by short ones, so on wide screens a card can
+  appear before one listed earlier in `links.yaml`. Keyboard tab order still
+  follows the file.
+- As the window narrows the column count drops, and a card that needs more than
+  half the row takes all of it. Phones get a single column.
+
+Packing is done by a small inline script that measures the cards. Without
+JavaScript the page falls back to a plain wrapping flow in file order, where
+`cols` sets how much each card stretches to fill its line. Cards with no content
+(old `{ cols: N }` spacers) are hidden.
 
 ### Variants
 

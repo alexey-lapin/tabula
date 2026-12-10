@@ -71,7 +71,9 @@ const variants = category.variants ?? parentVariants;
 
 <style>
 	.card {
-		grid-column: span var(--card-width, 4);
+		flex: var(--card-width, 4) 0 auto;
+		min-width: 0;
+		max-width: 100%;
 		background: var(--card-bg, var(--panel));
 		border: 1px solid var(--border);
 		border-radius: 18px;
@@ -106,6 +108,11 @@ const variants = category.variants ?? parentVariants;
 		margin-bottom: 8px;
 	}
 
+	/* Without a dot the text takes the whole header, not the narrow auto column */
+	.card__header > div:only-child {
+		grid-column: 1 / -1;
+	}
+
 	.dot {
 		width: 16px;
 		height: 16px;
@@ -128,7 +135,9 @@ const variants = category.variants ?? parentVariants;
 		letter-spacing: -0.01em;
 	}
 
+	/* Descriptions are prose: they wrap to the card's width instead of setting it */
 	.muted {
+		contain: inline-size;
 		margin: 0;
 		color: var(--muted);
 		font-size: 14px;
@@ -149,9 +158,15 @@ const variants = category.variants ?? parentVariants;
 		padding: 8px 2px 6px;
 	}
 
+	/* Spacers ({cols: N} with no content) only made sense on a fixed grid */
+	.card:empty {
+		display: none;
+	}
+
 	.card__children {
-		display: grid;
-		grid-template-columns: repeat(12, 1fr);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
 		gap: 14px;
 	}
 
@@ -162,7 +177,7 @@ const variants = category.variants ?? parentVariants;
 	@media (max-width: 640px) {
 		.card {
 			padding: 16px;
-			grid-column: span 12;
+			flex-basis: 100%;
 		}
 
 		.card__children {
