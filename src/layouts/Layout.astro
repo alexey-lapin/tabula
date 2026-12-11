@@ -118,10 +118,12 @@ const {
 		color: inherit;
 	}
 
-	/* Page-level buttons (search, theme), top right, out of flow */
+	/* Page-level buttons (search, theme), top right, out of flow. Below 900px
+	   the title starts 48px down and can run under the corner, so the buttons
+	   sit in that gutter, above the title line */
 	.corner {
 		position: absolute;
-		top: 24px;
+		top: 3px;
 		right: 24px;
 		display: flex;
 		align-items: center;
@@ -129,13 +131,6 @@ const {
 		z-index: 10;
 	}
 
-	/* Below 900px the title starts 48px down and can run under the corner:
-	   lift the buttons into that gutter, above the title line */
-	@media (max-width: 899px) {
-		.corner {
-			top: 3px;
-		}
-	}
 
 	@media (min-width: 900px) {
 		.page {
