@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Hero from '../components/Hero.astro';
 import LinkCard from '../components/LinkCard.astro';
+import Search from '../components/Search.astro';
 import type { LinkData } from '../types.ts';
 import linkData from '../data/links.yaml';
 
@@ -14,6 +15,7 @@ const variantDefs = data?.variantDefs ?? {};
 <Layout title={hero.title} description={hero.description}>
 	<main class="shell">
 		<Hero hero={hero} />
+		{categories.length > 0 && <Search />}
 
 		{categories.length === 0 ? (
 			<section class="empty">No categories yet. Add some to src/data/links.yaml.</section>
@@ -31,13 +33,24 @@ const variantDefs = data?.variantDefs ?? {};
 	// Packed layout. Without JS the flex flow below still works. With it, each card
 	// gets a column span from its content width and a row span from its measured
 	// height, and `dense` back-fills the holes that short cards leave.
+	//
+	// Anything that changes card sizes without changing the grid's width (search
+	// filtering, for one) dispatches `tabula:pack` on document to request a pass.
+	// Each pass ends with `tabula:packed`.
 	const grid = document.getElementById('grid');
 	if (grid) {
 		const ROW = 2;
-		const cards = () => [...grid.children].filter((c) => c.childElementCount > 0) as HTMLElement[];
+		const cards = () =>
+			[...grid.children].filter(
+				(c) => c.childElementCount > 0 && !c.classList.contains('is-filtered'),
+			) as HTMLElement[];
 
 		const pack = () => {
 			const list = cards();
+			if (list.length === 0 || grid.clientWidth === 0) {
+				document.dispatchEvent(new Event('tabula:packed'));
+				return;
+			}
 			grid.classList.remove('packed');
 			grid.classList.add('measuring');
 			const widths = list.map((c) => c.getBoundingClientRect().width);
@@ -59,18 +72,24 @@ const variantDefs = data?.variantDefs ?? {};
 				const h = c.getBoundingClientRect().height;
 				c.style.gridRowEnd = `span ${Math.ceil((h + gap) / ROW)}`;
 			});
+			document.dispatchEvent(new Event('tabula:packed'));
+		};
+
+		let frame = 0;
+		const schedule = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(pack);
 		};
 
 		let lastW = 0;
-		let frame = 0;
 		new ResizeObserver(([entry]) => {
 			const w = entry.contentRect.width;
 			if (Math.abs(w - lastW) < 1) return;
 			lastW = w;
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(pack);
+			schedule();
 		}).observe(grid);
-		document.fonts?.ready.then(pack);
+		document.fonts?.ready.then(schedule);
+		document.addEventListener('tabula:pack', schedule);
 	}
 </script>
 

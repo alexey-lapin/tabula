@@ -1,0 +1,335 @@
+---
+// Search over the rendered links. The markup ships hidden and the script
+// reveals it once wired up, so without JavaScript the page is unchanged.
+---
+
+<div class="search" data-search hidden>
+	<label class="field">
+		<span class="sr-only">Search links</span>
+		<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="11" cy="11" r="7"></circle>
+			<path d="m20 20-3.5-3.5"></path>
+		</svg>
+		<input
+			type="search"
+			placeholder="Search links: just start typing"
+			autocomplete="off"
+			autocapitalize="off"
+			spellcheck="false"
+			enterkeyhint="go"
+		/>
+		<kbd aria-hidden="true">/</kbd>
+	</label>
+	<p class="sr-only" role="status" data-search-status></p>
+</div>
+
+<script>
+	import { bestIndex, matchRow, tokenize, type RowMatch, type SearchRow, type Span } from '../search.ts';
+
+	interface Entry {
+		el: HTMLElement;
+		row: SearchRow;
+		labelEl: HTMLElement;
+		descEl: HTMLElement | null;
+		link: HTMLAnchorElement | null;
+		chips: HTMLAnchorElement[];
+		/** Headings of the named cards in `row.path`, same order */
+		headings: (HTMLElement | null)[];
+	}
+
+	const root = document.querySelector<HTMLElement>('[data-search]');
+	const input = root?.querySelector<HTMLInputElement>('input');
+	const status = root?.querySelector<HTMLElement>('[data-search-status]');
+	const grid = document.getElementById('grid');
+
+	if (root && input && status && grid) {
+		const original = new Map<HTMLElement, string>();
+		const remember = (el: HTMLElement) => original.set(el, el.textContent ?? '');
+
+		/** Named cards containing `el`, outermost first */
+		const cardsOf = (el: HTMLElement) => {
+			const cards: HTMLElement[] = [];
+			let card = el.closest<HTMLElement>('[data-search-card]');
+			while (card) {
+				if (card.dataset.searchCard) cards.unshift(card);
+				card = card.parentElement?.closest<HTMLElement>('[data-search-card]') ?? null;
+			}
+			return cards;
+		};
+
+		const entries: Entry[] = [...grid.querySelectorAll<HTMLElement>('[data-search-row]')].map((el) => {
+			const labelEl = el.querySelector<HTMLElement>('[data-search-label]')!;
+			const descEl = el.querySelector<HTMLElement>('[data-search-desc]');
+			const chips = [...el.querySelectorAll<HTMLAnchorElement>('[data-search-chip]')];
+			const cards = cardsOf(el);
+			const headings = cards.map((card) => card.querySelector<HTMLElement>(':scope > header [data-search-heading]'));
+			remember(labelEl);
+			if (descEl) remember(descEl);
+			headings.forEach((h) => h && !original.has(h) && remember(h));
+			return {
+				el,
+				labelEl,
+				descEl,
+				link: el.querySelector<HTMLAnchorElement>('[data-search-link]'),
+				chips,
+				headings,
+				row: {
+					label: original.get(labelEl)!,
+					desc: descEl ? original.get(descEl)! : '',
+					path: cards.map((card) => card.dataset.searchCard!),
+					chips: chips.map((chip) => chip.textContent?.trim() ?? ''),
+				},
+			};
+		});
+
+		const cardEls = [...grid.querySelectorAll<HTMLElement>('[data-search-card]')];
+		const listEls = [...grid.querySelectorAll<HTMLElement>('.links, .card__children')];
+
+		/** Rewrites an element's text with <mark> around the given spans */
+		const paint = (el: HTMLElement, spans: Span[] = []) => {
+			const text = original.get(el) ?? '';
+			if (spans.length === 0) {
+				if (el.childElementCount > 0 || el.textContent !== text) el.textContent = text;
+				return;
+			}
+			const parts: Node[] = [];
+			let at = 0;
+			for (const { start, end } of spans) {
+				if (start > at) parts.push(document.createTextNode(text.slice(at, start)));
+				const mark = document.createElement('mark');
+				mark.textContent = text.slice(start, end);
+				parts.push(mark);
+				at = end;
+			}
+			if (at < text.length) parts.push(document.createTextNode(text.slice(at)));
+			el.replaceChildren(...parts);
+		};
+
+		let matches: (RowMatch | null)[] = [];
+		/** Indexes into `entries` of the matching rows, in page order */
+		let visible: number[] = [];
+		let current = -1;
+		let scrollPending = false;
+
+		const requestPack = () => document.dispatchEvent(new Event('tabula:pack'));
+
+		document.addEventListener('tabula:packed', () => {
+			if (!scrollPending) return;
+			scrollPending = false;
+			if (current >= 0) entries[current].el.scrollIntoView({ block: 'nearest' });
+		});
+
+		let announceTimer = 0;
+		const announce = () => {
+			clearTimeout(announceTimer);
+			announceTimer = window.setTimeout(() => {
+				if (tokenize(input.value).length === 0) {
+					status.textContent = '';
+					return;
+				}
+				const count = `${visible.length} ${visible.length === 1 ? 'result' : 'results'}`;
+				if (current < 0) {
+					status.textContent = count;
+					return;
+				}
+				const chip = matches[current]?.chip;
+				const target = entries[current].row.label + (chip != null ? `, ${entries[current].row.chips[chip]}` : '');
+				status.textContent = `${count}. ${target}`;
+			}, 300);
+		};
+
+		const setActive = (index: number, scroll: boolean) => {
+			if (current >= 0) entries[current].el.classList.remove('is-active');
+			current = index;
+			if (current >= 0) entries[current].el.classList.add('is-active');
+			// The active label may wrap, which changes its card's height
+			scrollPending = scroll;
+			requestPack();
+			announce();
+		};
+
+		const update = () => {
+			const tokens = tokenize(input.value);
+			const searching = tokens.length > 0;
+			matches = entries.map((entry) => (searching ? matchRow(entry.row, tokens) : null));
+			visible = [];
+
+			const headingSpans = new Map<HTMLElement, Span[]>();
+			entries.forEach((entry, i) => {
+				const match = matches[i];
+				entry.el.classList.toggle('is-filtered', searching && !match);
+				entry.el.classList.remove('is-first');
+				paint(entry.labelEl, match?.label);
+				if (entry.descEl) paint(entry.descEl, match?.desc);
+				entry.chips.forEach((chip, c) => chip.classList.toggle('is-target', match?.chip === c));
+				if (!match) return;
+				visible.push(i);
+				entry.headings.forEach((heading, p) => {
+					if (heading && match.path[p].length > 0) headingSpans.set(heading, match.path[p]);
+				});
+			});
+			for (const heading of new Set(entries.flatMap((e) => e.headings))) {
+				if (heading) paint(heading, headingSpans.get(heading));
+			}
+
+			const hasHit = (el: HTMLElement) => el.querySelector('[data-search-row]:not(.is-filtered)') !== null;
+			for (const card of cardEls) card.classList.toggle('is-filtered', searching && !hasHit(card));
+			for (const list of listEls) {
+				list.classList.toggle('is-filtered', searching && !hasHit(list));
+				if (searching && list.matches('.links')) {
+					list.querySelector(':scope > [data-search-row]:not(.is-filtered)')?.classList.add('is-first');
+				}
+			}
+
+			setActive(searching ? bestIndex(matches) : -1, false);
+		};
+
+		const move = (step: number) => {
+			if (visible.length === 0) return;
+			const at = visible.indexOf(current);
+			const next = at < 0 ? 0 : (at + step + visible.length) % visible.length;
+			setActive(visible[next], true);
+		};
+
+		const activate = () => {
+			if (current < 0) return;
+			const entry = entries[current];
+			const chip = matches[current]?.chip;
+			if (chip != null) entry.chips[chip].click();
+			else if (entry.link) entry.link.click();
+			// A row of chips with none named: hand focus to the chips to pick one
+			else entry.chips[0]?.focus();
+		};
+
+		input.addEventListener('input', update);
+
+		input.addEventListener('keydown', (event) => {
+			if (event.isComposing || event.keyCode === 229) return;
+			const searching = tokenize(input.value).length > 0;
+			switch (event.key) {
+				case 'ArrowDown':
+				case 'ArrowUp':
+					if (!searching) return;
+					event.preventDefault();
+					move(event.key === 'ArrowDown' ? 1 : -1);
+					break;
+				case 'Enter':
+					if (!searching) return;
+					event.preventDefault();
+					activate();
+					break;
+				case 'Escape':
+					event.preventDefault();
+					if (input.value) {
+						input.value = '';
+						update();
+					} else {
+						input.blur();
+					}
+					break;
+			}
+		});
+
+		const isEditable = (el: Element | null) =>
+			el instanceof HTMLElement && (el.isContentEditable || el.closest('input, textarea, select') !== null);
+
+		// Type-to-search: a letter or digit typed anywhere but a text field goes
+		// to the search field. Links and buttons give letters no meaning of their
+		// own, so typing still starts a search after you have opened a link.
+		document.addEventListener('keydown', (event) => {
+			if (event.target === input || event.defaultPrevented || event.repeat || event.isComposing) return;
+			if (event.metaKey || event.ctrlKey || event.altKey || event.getModifierState('AltGraph')) return;
+			if (isEditable(document.activeElement)) return;
+
+			if (event.key === '/') {
+				event.preventDefault();
+				input.focus();
+				input.select();
+				return;
+			}
+			if (!/^[\p{L}\p{N}]$/u.test(event.key)) return;
+
+			event.preventDefault();
+			input.value += event.key;
+			input.focus();
+			input.setSelectionRange(input.value.length, input.value.length);
+			update();
+		});
+
+		if (entries.length > 0) root.hidden = false;
+	}
+</script>
+
+<style>
+	.search {
+		max-width: 460px;
+	}
+
+	.field {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 12px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		box-shadow: var(--shadow);
+		backdrop-filter: blur(12px);
+		transition: border-color 0.2s ease;
+	}
+
+	.field:focus-within {
+		border-color: var(--muted);
+	}
+
+	.icon {
+		width: 18px;
+		height: 18px;
+		flex: none;
+		fill: none;
+		stroke: var(--muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+	}
+
+	input {
+		flex: 1;
+		min-width: 0;
+		border: none;
+		outline: none;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-size: 15px;
+	}
+
+	input::placeholder {
+		color: var(--muted);
+	}
+
+	kbd {
+		flex: none;
+		padding: 1px 7px;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		color: var(--muted);
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12px;
+	}
+
+	.field:focus-within kbd {
+		visibility: hidden;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
+	}
+</style>

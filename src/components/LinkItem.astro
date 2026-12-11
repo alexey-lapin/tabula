@@ -20,15 +20,16 @@ const resolvedUrl = link.url ? interpolate(link.url, vars) : '';
 ---
 
 {variants.length > 0 ? (
-	<li class="variant-row">
+	<li class="variant-row" data-search-row>
 		<div class="link__text">
-			<span class="label">{link.label}</span>
-			{link.description && <small>{link.description}</small>}
+			<span class="label" data-search-label>{link.label}</span>
+			{link.description && <small data-search-desc>{link.description}</small>}
 		</div>
 		<div class="chips">
 			{variants.map((variant) => (
 				<a
 					class="chip"
+					data-search-chip
 					href={variant.url}
 					target="_blank"
 					rel="noreferrer noopener"
@@ -40,11 +41,11 @@ const resolvedUrl = link.url ? interpolate(link.url, vars) : '';
 		</div>
 	</li>
 ) : (
-	<li>
-		<a href={resolvedUrl} target="_blank" rel="noreferrer noopener">
+	<li data-search-row>
+		<a href={resolvedUrl} target="_blank" rel="noreferrer noopener" data-search-link>
 			<div class="link__text">
-				<span class="label">{link.label}</span>
-				{link.description && <small>{link.description}</small>}
+				<span class="label" data-search-label>{link.label}</span>
+				{link.description && <small data-search-desc>{link.description}</small>}
 			</div>
 			<span class="arrow" aria-hidden="true">↗</span>
 		</a>
@@ -145,6 +146,41 @@ const resolvedUrl = link.url ? interpolate(link.url, vars) : '';
 		color: color-mix(in srgb, var(--chip-color) 45%, var(--text-hover));
 		background: color-mix(in srgb, var(--chip-color) 26%, transparent);
 		border-color: color-mix(in srgb, var(--chip-color) 60%, transparent);
+	}
+
+	/* Search state, set by the Search component's script */
+	li.is-filtered {
+		display: none;
+	}
+
+	/* The first visible row of a filtered list loses the divider above it */
+	li.is-first {
+		border-top: none;
+	}
+
+	/* An outline sits outside the row, in the card's padding, so it adds no width */
+	li.is-active {
+		border-radius: 8px;
+		outline: 2px solid color-mix(in srgb, var(--card-accent, var(--muted)) 55%, transparent);
+		outline-offset: 4px;
+	}
+
+	/* The active row shows its whole label, so a match past the ellipsis stays visible */
+	li.is-active .label {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.chip.is-target {
+		outline: 2px solid var(--chip-color);
+		outline-offset: 1px;
+	}
+
+	.label :global(mark),
+	small :global(mark) {
+		background: color-mix(in srgb, var(--card-accent, #ffd54a) 35%, transparent);
+		color: inherit;
+		border-radius: 3px;
 	}
 
 	@media (max-width: 640px) {
