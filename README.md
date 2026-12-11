@@ -73,7 +73,10 @@ highlighted.
   Enter moves focus to its chips so you can choose one.
 - Esc clears the search; Esc again leaves the field.
 
-Without JavaScript the search field is not shown.
+The field floats on the title's line, centered on the page, so it takes no
+space. Where it would cover the title (narrow windows, long titles) it folds
+into a search button above the title and opens when you type, press `/`, or
+tap the button. Without JavaScript neither is shown.
 
 ### Variants
 

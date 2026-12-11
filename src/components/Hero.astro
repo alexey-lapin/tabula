@@ -9,24 +9,36 @@ const { hero } = Astro.props;
 ---
 
 <section class="intro">
-	<h1>{hero.title ?? 'Personal link launchpad'}</h1>
-	{hero.description && <p class="lede">{hero.description}</p>}
+	<!-- Full width and positioned, so overlays slotted in (search) can center on the
+	     page and anchor to the title's first line without taking layout space -->
+	<div class="title-row">
+		<h1><span data-hero-title>{hero.title ?? 'Personal link launchpad'}</span></h1>
+		<slot name="title-row" />
+	</div>
+	{hero.description && <p class="lede" data-hero-lede>{hero.description}</p>}
 </section>
 
 <style>
 	.intro {
 		display: grid;
 		gap: 10px;
-		max-width: 720px;
 	}
 
+	.title-row {
+		position: relative;
+	}
+
+	/* Overlays reuse --title-size and --title-leading to measure one title line */
 	h1 {
 		margin: 0;
-		font-size: clamp(32px, 5vw, 44px);
+		max-width: 720px;
+		font-size: var(--title-size);
+		line-height: var(--title-leading);
 		letter-spacing: -0.02em;
 	}
 
 	.lede {
+		max-width: 720px;
 		margin: 0;
 		color: var(--muted);
 		font-size: 18px;

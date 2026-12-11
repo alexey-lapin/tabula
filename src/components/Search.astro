@@ -1,9 +1,19 @@
 ---
-// Search over the rendered links. The markup ships hidden and the script
-// reveals it once wired up, so without JavaScript the page is unchanged.
+// Search over the rendered links, floating on the title's first line so it
+// takes no layout space. Where the full field would cover the title, it
+// collapses to a button in the gutter above the title and opens on demand.
+// The markup ships hidden and the script reveals it once wired up, so without
+// JavaScript the page is unchanged.
 ---
 
-<div class="search" data-search hidden>
+<div class="search" data-search data-fit="wide" hidden>
+	<button type="button" class="trigger" aria-label="Search" data-search-trigger>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="11" cy="11" r="7"></circle>
+			<path d="m20 20-3.5-3.5"></path>
+		</svg>
+	</button>
+	<div class="float">
 	<label class="field">
 		<span class="sr-only">Search links</span>
 		<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -12,7 +22,7 @@
 		</svg>
 		<input
 			type="search"
-			placeholder="Search links: just start typing"
+			placeholder="Type to search"
 			autocomplete="off"
 			autocapitalize="off"
 			spellcheck="false"
@@ -20,6 +30,7 @@
 		/>
 		<kbd aria-hidden="true">/</kbd>
 	</label>
+	</div>
 	<p class="sr-only" role="status" data-search-status></p>
 </div>
 
@@ -40,9 +51,11 @@
 	const root = document.querySelector<HTMLElement>('[data-search]');
 	const input = root?.querySelector<HTMLInputElement>('input');
 	const status = root?.querySelector<HTMLElement>('[data-search-status]');
+	const trigger = root?.querySelector<HTMLButtonElement>('[data-search-trigger]');
+	const field = root?.querySelector<HTMLElement>('.field');
 	const grid = document.getElementById('grid');
 
-	if (root && input && status && grid) {
+	if (root && input && status && trigger && field && grid && grid.querySelector('[data-search-row]')) {
 		const original = new Map<HTMLElement, string>();
 		const remember = (el: HTMLElement) => original.set(el, el.textContent ?? '');
 
@@ -224,7 +237,7 @@
 						input.value = '';
 						update();
 					} else {
-						input.blur();
+						close();
 					}
 					break;
 			}
@@ -243,7 +256,7 @@
 
 			if (event.key === '/') {
 				event.preventDefault();
-				input.focus();
+				open();
 				input.select();
 				return;
 			}
@@ -251,27 +264,159 @@
 
 			// A fresh search: any earlier query is stale once focus has left the field
 			event.preventDefault();
+			open();
 			input.value = event.key;
-			input.focus();
 			input.setSelectionRange(input.value.length, input.value.length);
 			update();
 		});
 
-		if (entries.length > 0) root.hidden = false;
+		// Placement. The field floats over the title row. It stays shown at rest
+		// ("wide") only when its full-size box clears the title text, the lede and
+		// the theme toggle; otherwise ("compact") a gutter button stands in for it
+		// and the field shows while it is open: focused, or holding a query.
+		const row = root.parentElement!;
+		const floatBox = root.querySelector<HTMLElement>('.float')!;
+		const title = document.querySelector<HTMLElement>('[data-hero-title]');
+		const lede = document.querySelector<HTMLElement>('[data-hero-lede]');
+		const toggle = document.getElementById('theme-toggle');
+		const MAX_WIDTH = 460;
+		const MIN_WIDTH = 240;
+		const CLEARANCE = 16;
+
+		const overlaps = (a: DOMRect, b: { left: number; right: number; top: number; bottom: number }) =>
+			a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+		const measure = () => {
+			const rowBox = row.getBoundingClientRect();
+			const line = floatBox.getBoundingClientRect();
+			const height = field.offsetHeight;
+			const top = line.top + (line.height - height) / 2;
+			const bottom = top + height;
+			const center = rowBox.left + rowBox.width / 2;
+			const onLine = (r: DOMRect) => r.top < bottom + CLEARANCE && top - CLEARANCE < r.bottom;
+
+			// Open width: as wide as allowed while staying centered and clear of the
+			// toggle where they share a line
+			let inset = CLEARANCE;
+			const toggleBox = toggle?.getBoundingClientRect();
+			if (toggleBox && onLine(toggleBox)) inset = Math.max(inset, rowBox.right - toggleBox.left + CLEARANCE);
+			const openWidth = Math.max(0, Math.min(MAX_WIDTH, rowBox.width - 2 * inset));
+
+			// Resting width: also clear of the title text on that line, shrinking
+			// symmetrically around the page center
+			const titleRight = Math.max(
+				-Infinity,
+				...(title ? [...title.getClientRects()].filter(onLine).map((r) => r.right) : []),
+			);
+			const restWidth = Math.min(openWidth, 2 * (center - titleRight - CLEARANCE));
+			const restBox = new DOMRect(center - restWidth / 2, top - 4, restWidth, height + 8);
+			const ledeHit = lede ? overlaps(lede.getBoundingClientRect(), restBox) : false;
+
+			const wide = restWidth >= MIN_WIDTH && !ledeHit;
+			root.dataset.fit = wide ? 'wide' : 'compact';
+			const width = wide ? restWidth : openWidth;
+			root.style.setProperty('--search-width', `${width}px`);
+			root.classList.toggle('is-tight', width < 340);
+		};
+
+		const setOpen = (value: boolean) => root.classList.toggle('is-open', value);
+
+		/** Shows the field (it may be collapsed) and focuses it */
+		function open() {
+			setOpen(true);
+			input!.focus();
+		}
+
+		/** Leaves an empty field: compact goes back to its button, wide just blurs */
+		function close() {
+			setOpen(false);
+			if (root!.dataset.fit === 'compact') trigger!.focus();
+			else input!.blur();
+		}
+
+		trigger.addEventListener('click', open);
+		// An empty field folds away once focus leaves it; a query keeps it open
+		input.addEventListener('blur', () => {
+			if (!input.value) setOpen(false);
+		});
+
+		new ResizeObserver(measure).observe(row);
+		document.fonts?.ready.then(measure);
+		root.hidden = false;
+		measure();
 	}
 </script>
 
 <style>
-	.search {
-		max-width: 460px;
+	/* Everything here is positioned against the hero's title row, out of flow */
+	.float {
+		position: absolute;
+		inset: 0 0 auto;
+		height: 1lh;
+		font-size: var(--title-size);
+		line-height: var(--title-leading);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+		z-index: 5;
+	}
+
+	/* Compact and closed: kept in layout (for measuring) but not shown or focusable */
+	.search[data-fit='compact']:not(.is-open) .float {
+		visibility: hidden;
+	}
+
+	.trigger {
+		display: none;
+		position: absolute;
+		left: 0;
+		/* End 2px above the title, inside the page's top gutter */
+		bottom: calc(100% + 2px);
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		align-items: center;
+		justify-content: center;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 50%;
+		color: var(--text);
+		cursor: pointer;
+		backdrop-filter: blur(12px);
+		transition: transform 0.2s ease, border-color 0.2s ease;
+	}
+
+	.trigger:hover {
+		transform: scale(1.1);
+		border-color: var(--muted);
+	}
+
+	.trigger svg {
+		width: 22px;
+		height: 22px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+	}
+
+	.search[data-fit='compact'] .trigger {
+		display: flex;
 	}
 
 	.field {
+		box-sizing: border-box;
+		width: var(--search-width, 460px);
+		pointer-events: auto;
+		font-size: 15px;
+		line-height: normal;
 		display: flex;
 		align-items: center;
 		gap: 10px;
 		padding: 10px 12px;
-		background: var(--panel);
+		/* Opaque enough that title glyphs behind it do not show through */
+		background: color-mix(in srgb, var(--bg) 88%, transparent);
 		border: 1px solid var(--border);
 		border-radius: 12px;
 		box-shadow: var(--shadow);
@@ -318,8 +463,16 @@
 		font-size: 12px;
 	}
 
-	.field:focus-within kbd {
-		visibility: hidden;
+	.field:focus-within kbd,
+	.is-tight kbd {
+		display: none;
+	}
+
+	@media (min-width: 900px) {
+		/* The gutter is 72px here: center the button in it */
+		.trigger {
+			bottom: calc(100% + 14px);
+		}
 	}
 
 	.sr-only {

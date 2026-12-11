@@ -14,8 +14,9 @@ const variantDefs = data?.variantDefs ?? {};
 
 <Layout title={hero.title} description={hero.description}>
 	<main class="shell">
-		<Hero hero={hero} />
-		{categories.length > 0 && <Search />}
+		<Hero hero={hero}>
+			{categories.length > 0 && <Search slot="title-row" />}
+		</Hero>
 
 		{categories.length === 0 ? (
 			<section class="empty">No categories yet. Add some to src/data/links.yaml.</section>
