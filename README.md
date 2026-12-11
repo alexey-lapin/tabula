@@ -27,6 +27,7 @@ All commands are run from the root of the project:
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
 | `npm run build`           | Build your production site to `./dist/`          |
 | `npm run preview`         | Preview your build locally, before deploying     |
+| `npm test`                | Runs the unit tests                              |
 
 ## Customization
 
@@ -56,6 +57,26 @@ Packing is done by a small inline script that measures the cards. Without
 JavaScript the page falls back to a plain wrapping flow in file order, where
 `cols` sets how much each card stretches to fill its line. Cards with no content
 (old `{ cols: N }` spacers) are hidden.
+
+### Search
+
+Start typing anywhere on the page to search; `/` also jumps to the field. Every
+word must appear in the link's label, its description, or the name of a card it
+sits in, so `repo lib` narrows to the links in the "repo lib" card. Links that
+don't match are hidden, along with cards left empty, and the matches are
+highlighted.
+
+- If the last word names one of a row's chips, that chip is picked: `proc uat`
+  targets the UAT chip of the processor row. A bare `uat` is plain text.
+- The best match starts selected. Up/Down move through the results, and Enter
+  opens the selected link or picked chip. On a row of chips with none picked,
+  Enter moves focus to its chips so you can choose one.
+- Esc clears the search; Esc again leaves the field.
+
+At rest only a search button shows, next to the theme toggle. Typing, `/`, or the
+button opens the field, which floats on the title's line, centered on the
+page, so it never takes space; it stays open while it holds a query. Without
+JavaScript neither is shown.
 
 ### Variants
 

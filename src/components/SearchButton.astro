@@ -1,0 +1,47 @@
+---
+// Opens the search field. Lives in the page's top-right corner next to the
+// theme toggle; the Search component's script wires it up and reveals it, so
+// without JavaScript it stays hidden.
+---
+
+<button type="button" aria-label="Search" data-search-trigger hidden>
+	<svg viewBox="0 0 24 24" aria-hidden="true">
+		<circle cx="11" cy="11" r="7"></circle>
+		<path d="m20 20-3.5-3.5"></path>
+	</svg>
+</button>
+
+<style>
+	/* Same look and size as the theme toggle beside it */
+	button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 8px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 50%;
+		color: var(--text);
+		cursor: pointer;
+		backdrop-filter: blur(12px);
+		transition: all 0.2s ease;
+	}
+
+	button[hidden] {
+		display: none;
+	}
+
+	button:hover {
+		transform: scale(1.1);
+		border-color: var(--muted);
+	}
+
+	svg {
+		width: 24px;
+		height: 24px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+	}
+</style>

@@ -26,6 +26,7 @@ const variants = category.variants ?? parentVariants;
 <article
 	class:list={["card", { "card--transparent": category.transparent }]}
 	aria-label={label ? label : undefined}
+	data-search-card={label}
 	style={`--card-width: ${category.cols ?? 4}${category.background ? `; --card-bg: ${category.background}` : ''}${category.accent ? `; --card-accent: ${category.accent}` : ''}`}
 >
 	{hasHeaderContent && (
@@ -33,7 +34,7 @@ const variants = category.variants ?? parentVariants;
 			{category.accent && <span class="dot" style={`--dot: ${category.accent}`}></span>}
 			<div>
 				{category.kicker && <p class="eyebrow">{category.kicker}</p>}
-				{label && <h2>{label}</h2>}
+				{label && <h2 data-search-heading>{label}</h2>}
 				{category.description && <p class="muted">{category.description}</p>}
 			</div>
 		</header>
@@ -156,6 +157,19 @@ const variants = category.variants ?? parentVariants;
 		color: var(--muted);
 		font-size: 14px;
 		padding: 8px 2px 6px;
+	}
+
+	/* Search state: cards and lists left with no matching rows */
+	.card.is-filtered,
+	.links.is-filtered,
+	.card__children.is-filtered {
+		display: none;
+	}
+
+	h2 :global(mark) {
+		background: color-mix(in srgb, var(--card-accent, #ffd54a) 35%, transparent);
+		color: inherit;
+		border-radius: 3px;
 	}
 
 	/* Spacers ({cols: N} with no content) only made sense on a fixed grid */

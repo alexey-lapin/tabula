@@ -30,7 +30,10 @@ const {
 	</head>
 	<body>
 		<div class="page">
-			<ThemeToggle />
+			<div class="corner" data-corner>
+				<slot name="corner" />
+				<ThemeToggle />
+			</div>
 			<slot />
 		</div>
 	</body>
@@ -38,6 +41,8 @@ const {
 
 <style>
 	:root {
+		--title-size: clamp(32px, 5vw, 44px);
+		--title-leading: 1.15;
 		color-scheme: light;
 		--bg: #f8fafc;
 		--text: #1e293b;
@@ -113,9 +118,28 @@ const {
 		color: inherit;
 	}
 
+	/* Page-level buttons (search, theme), top right, out of flow. Below 900px
+	   the title starts 48px down and can run under the corner, so the buttons
+	   sit in that gutter, above the title line */
+	.corner {
+		position: absolute;
+		top: 3px;
+		right: 24px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		z-index: 10;
+	}
+
+
 	@media (min-width: 900px) {
 		.page {
 			padding: 72px 64px 96px;
+		}
+
+		.corner {
+			top: 32px;
+			right: 32px;
 		}
 	}
 </style>
