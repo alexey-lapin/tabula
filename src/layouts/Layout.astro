@@ -129,9 +129,9 @@ const {
 		z-index: 10;
 	}
 
-	/* On phones the title line reaches the corner: lift the buttons into the
-	   48px gutter above it */
-	@media (max-width: 639px) {
+	/* Below 900px the title starts 48px down and can run under the corner:
+	   lift the buttons into that gutter, above the title line */
+	@media (max-width: 899px) {
 		.corner {
 			top: 3px;
 		}
