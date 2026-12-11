@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import Hero from '../components/Hero.astro';
 import LinkCard from '../components/LinkCard.astro';
 import Search from '../components/Search.astro';
+import SearchButton from '../components/SearchButton.astro';
 import type { LinkData } from '../types.ts';
 import linkData from '../data/links.yaml';
 
@@ -13,6 +14,7 @@ const variantDefs = data?.variantDefs ?? {};
 ---
 
 <Layout title={hero.title} description={hero.description}>
+	{categories.length > 0 && <SearchButton slot="corner" />}
 	<main class="shell">
 		<Hero hero={hero}>
 			{categories.length > 0 && <Search slot="title-row" />}

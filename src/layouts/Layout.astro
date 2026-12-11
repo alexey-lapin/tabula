@@ -30,7 +30,10 @@ const {
 	</head>
 	<body>
 		<div class="page">
-			<ThemeToggle />
+			<div class="corner" data-corner>
+				<slot name="corner" />
+				<ThemeToggle />
+			</div>
 			<slot />
 		</div>
 	</body>
@@ -115,9 +118,33 @@ const {
 		color: inherit;
 	}
 
+	/* Page-level buttons (search, theme), top right, out of flow */
+	.corner {
+		position: absolute;
+		top: 24px;
+		right: 24px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		z-index: 10;
+	}
+
+	/* On phones the title line reaches the corner: lift the buttons into the
+	   48px gutter above it */
+	@media (max-width: 639px) {
+		.corner {
+			top: 3px;
+		}
+	}
+
 	@media (min-width: 900px) {
 		.page {
 			padding: 72px 64px 96px;
+		}
+
+		.corner {
+			top: 32px;
+			right: 32px;
 		}
 	}
 </style>

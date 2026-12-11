@@ -1,18 +1,13 @@
 ---
-// Search over the rendered links. At rest only a button shows, in the gutter
-// above the title. Typing, / or the button opens the field, which floats on
+// Search over the rendered links. At rest only a button shows (SearchButton,
+// in the page's top-right corner beside the theme toggle). Typing, / or the
+// button opens the field, which floats on
 // the title's first line so it never takes layout space. The markup ships
 // hidden and the script reveals it once wired up, so without JavaScript the
 // page is unchanged.
 ---
 
 <div class="search" data-search hidden>
-	<button type="button" class="trigger" aria-label="Search" data-search-trigger>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<circle cx="11" cy="11" r="7"></circle>
-			<path d="m20 20-3.5-3.5"></path>
-		</svg>
-	</button>
 	<div class="float">
 	<label class="field">
 		<span class="sr-only">Search links</span>
@@ -51,7 +46,7 @@
 	const root = document.querySelector<HTMLElement>('[data-search]');
 	const input = root?.querySelector<HTMLInputElement>('input');
 	const status = root?.querySelector<HTMLElement>('[data-search-status]');
-	const trigger = root?.querySelector<HTMLButtonElement>('[data-search-trigger]');
+	const trigger = document.querySelector<HTMLButtonElement>('[data-search-trigger]');
 	const field = root?.querySelector<HTMLElement>('.field');
 	const grid = document.getElementById('grid');
 
@@ -273,12 +268,12 @@
 		// Placement. The field floats over the title row and shows only while it is
 		// open: focused, or holding a query. Its width is measured: beside the title
 		// text when there is room (so the title stays readable), otherwise as wide as
-		// the row allows over the title, clear of the theme toggle either way.
+		// the row allows over the title, clear of the corner buttons either way.
 		const row = root.parentElement!;
 		const floatBox = root.querySelector<HTMLElement>('.float')!;
 		const title = document.querySelector<HTMLElement>('[data-hero-title]');
 		const lede = document.querySelector<HTMLElement>('[data-hero-lede]');
-		const toggle = document.getElementById('theme-toggle');
+		const corner = document.querySelector<HTMLElement>('[data-corner]');
 		const MAX_WIDTH = 460;
 		const MIN_WIDTH = 240;
 		const CLEARANCE = 16;
@@ -296,10 +291,10 @@
 			const onLine = (r: DOMRect) => r.top < bottom + CLEARANCE && top - CLEARANCE < r.bottom;
 
 			// Open width: as wide as allowed while staying centered and clear of the
-			// toggle where they share a line
+			// corner buttons where they share a line
 			let inset = CLEARANCE;
-			const toggleBox = toggle?.getBoundingClientRect();
-			if (toggleBox && onLine(toggleBox)) inset = Math.max(inset, rowBox.right - toggleBox.left + CLEARANCE);
+			const cornerBox = corner?.getBoundingClientRect();
+			if (cornerBox && cornerBox.top < bottom && top < cornerBox.bottom) inset = Math.max(inset, rowBox.right - cornerBox.left + CLEARANCE);
 			const openWidth = Math.max(0, Math.min(MAX_WIDTH, rowBox.width - 2 * inset));
 
 			// Resting width: also clear of the title text on that line, shrinking
@@ -343,6 +338,7 @@
 		new ResizeObserver(measure).observe(row);
 		document.fonts?.ready.then(measure);
 		root.hidden = false;
+		trigger.hidden = false;
 		measure();
 	}
 </script>
@@ -365,40 +361,6 @@
 	/* Closed: kept in layout (for measuring) but not shown or focusable */
 	.search:not(.is-open) .float {
 		visibility: hidden;
-	}
-
-	.trigger {
-		display: flex;
-		position: absolute;
-		left: 0;
-		/* End 2px above the title, inside the page's top gutter */
-		bottom: calc(100% + 2px);
-		width: 44px;
-		height: 44px;
-		padding: 0;
-		align-items: center;
-		justify-content: center;
-		background: var(--panel);
-		border: 1px solid var(--border);
-		border-radius: 50%;
-		color: var(--text);
-		cursor: pointer;
-		backdrop-filter: blur(12px);
-		transition: transform 0.2s ease, border-color 0.2s ease;
-	}
-
-	.trigger:hover {
-		transform: scale(1.1);
-		border-color: var(--muted);
-	}
-
-	.trigger svg {
-		width: 22px;
-		height: 22px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
 	}
 
 	.field {
@@ -464,14 +426,6 @@
 		display: none;
 	}
 
-	@media (min-width: 900px) {
-		/* Line up with the theme toggle (top 32px, 42px tall) across the page; the
-		   72px gutter leaves the title's glyphs clear even though the box dips 3px
-		   into the title row */
-		.trigger {
-			bottom: calc(100% - 3px);
-		}
-	}
 
 	.sr-only {
 		position: absolute;

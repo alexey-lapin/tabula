@@ -36,9 +36,6 @@
 
 <style>
 	button {
-		position: absolute;
-		top: 24px;
-		right: 24px;
 		background: var(--panel);
 		border: 1px solid var(--border);
 		color: var(--text);
@@ -50,7 +47,6 @@
 		justify-content: center;
 		transition: all 0.2s ease;
 		backdrop-filter: blur(12px);
-		z-index: 10;
 	}
 
 	button:hover {
@@ -72,12 +68,5 @@
 
 	:global([data-theme="dark"]) .moon {
 		display: none;
-	}
-
-	@media (min-width: 900px) {
-		button {
-			top: 32px;
-			right: 32px;
-		}
 	}
 </style>

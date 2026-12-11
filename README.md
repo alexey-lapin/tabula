@@ -73,7 +73,7 @@ highlighted.
   Enter moves focus to its chips so you can choose one.
 - Esc clears the search; Esc again leaves the field.
 
-At rest only a search button shows, above the title. Typing, `/`, or the
+At rest only a search button shows, next to the theme toggle. Typing, `/`, or the
 button opens the field, which floats on the title's line, centered on the
 page, so it never takes space; it stays open while it holds a query. Without
 JavaScript neither is shown.
