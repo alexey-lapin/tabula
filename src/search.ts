@@ -29,18 +29,53 @@ export interface RowMatch {
 	path: Span[][];
 	/** Index of the chip the query selects, or null when it selects none */
 	chip: number | null;
+	/** True when the row matched through the chip shorthand, not as plain text */
+	viaChip: boolean;
 }
 
 const WORDISH = /[\p{L}\p{N}]/u;
+
+/**
+ * Lowercases text one character at a time and records, for each code unit of
+ * the result, where its character starts in the original. Lowercasing can
+ * change length ("İ" becomes two code units), so offsets found in the folded
+ * text have to be mapped back before they mark the original.
+ */
+interface Folded {
+	text: string;
+	/** Original offset per folded code unit, plus the original length at the end */
+	at: number[];
+}
+
+function fold(text: string): Folded {
+	let out = '';
+	const at: number[] = [];
+	let i = 0;
+	for (const ch of text) {
+		const lower = ch.toLowerCase();
+		out += lower;
+		for (let k = 0; k < lower.length; k++) at.push(i);
+		i += ch.length;
+	}
+	at.push(text.length);
+	return { text: out, at };
+}
+
+/** Maps a span in folded text back to the original, widened to whole characters */
+function unfold(folded: Folded, span: Span): Span {
+	let end = span.end;
+	// A span ending inside a character's expansion covers the whole character
+	while (end < folded.text.length && folded.at[end] === folded.at[end - 1]) end++;
+	return { start: folded.at[span.start], end: folded.at[end] };
+}
 
 /**
  * Splits a query into lowercase tokens. Tokens without a letter or digit are
  * dropped, so a punctuation-only query is the same as an empty one.
  */
 export function tokenize(query: string): string[] {
-	return query
-		.toLowerCase()
-		.split(/\s+/)
+	return fold(query)
+		.text.split(/\s+/)
 		.filter((token) => WORDISH.test(token));
 }
 
@@ -93,36 +128,33 @@ interface FieldHits {
  * description, or a card name. Returns null when any token misses.
  */
 function matchText(row: SearchRow, tokens: string[]): { score: number; hits: FieldHits } | null {
-	const label = row.label.toLowerCase();
-	const desc = row.desc.toLowerCase();
-	const path = row.path.map((name) => name.toLowerCase());
+	const label = fold(row.label);
+	const desc = fold(row.desc);
+	const path = row.path.map(fold);
 	const hits: FieldHits = { label: [], desc: [], path: path.map(() => []) };
 	let score = 0;
 
-	for (const token of tokens) {
+	/** Records a token's hits in one field and returns its best weight there */
+	const scan = (field: Folded, token: string, into: Span[], weight: { start: number; inside: number }) => {
 		let best = 0;
-		const inLabel = occurrences(label, token);
-		hits.label.push(...inLabel);
-		for (const span of inLabel) {
-			best = Math.max(best, atWordStart(label, span.start) ? WEIGHT.label.start : WEIGHT.label.inside);
+		for (const span of occurrences(field.text, token)) {
+			into.push(unfold(field, span));
+			best = Math.max(best, atWordStart(field.text, span.start) ? weight.start : weight.inside);
 		}
+		return best;
+	};
+
+	for (const token of tokens) {
+		let best = scan(label, token, hits.label, WEIGHT.label);
 		path.forEach((name, i) => {
-			const inName = occurrences(name, token);
-			hits.path[i].push(...inName);
-			for (const span of inName) {
-				best = Math.max(best, atWordStart(name, span.start) ? WEIGHT.path.start : WEIGHT.path.inside);
-			}
+			best = Math.max(best, scan(name, token, hits.path[i], WEIGHT.path));
 		});
-		const inDesc = occurrences(desc, token);
-		hits.desc.push(...inDesc);
-		for (const span of inDesc) {
-			best = Math.max(best, atWordStart(desc, span.start) ? WEIGHT.desc.start : WEIGHT.desc.inside);
-		}
+		best = Math.max(best, scan(desc, token, hits.desc, WEIGHT.desc));
 		if (best === 0) return null;
 		score += best;
 	}
 
-	if (label === tokens.join(' ')) score += WHOLE_LABEL;
+	if (label.text === tokens.join(' ')) score += WHOLE_LABEL;
 
 	return {
 		score,
@@ -139,34 +171,38 @@ function matchText(row: SearchRow, tokens: string[]): { score: number; hits: Fie
  *
  * Every token must match the row's text. Failing that, in a query of two or
  * more tokens, the last token may name one of the row's chips instead: the
- * earlier tokens must match the text, and exactly one chip on the row must
- * carry that label. The row then matches with that chip selected. A row that
- * matches as plain text selects no chip.
+ * earlier tokens must match the text and the row must render a chip with that
+ * label. The row then matches, with that chip selected when exactly one chip
+ * carries the label; with several, none is selected and the user picks. A row
+ * that matches as plain text selects no chip.
  */
 export function matchRow(row: SearchRow, tokens: string[]): RowMatch | null {
 	if (tokens.length === 0) return null;
 
 	const plain = matchText(row, tokens);
-	if (plain) return { score: plain.score, ...plain.hits, chip: null };
+	if (plain) return { score: plain.score, ...plain.hits, chip: null, viaChip: false };
 
 	if (tokens.length < 2) return null;
 	const last = tokens[tokens.length - 1];
-	const chips = row.chips.map((chip, i) => ({ chip: chip.toLowerCase(), i })).filter((c) => c.chip === last);
-	if (chips.length !== 1) return null;
+	const chips = row.chips.map((chip, i) => ({ chip: fold(chip).text, i })).filter((c) => c.chip === last);
+	if (chips.length === 0) return null;
 
 	const rest = matchText(row, tokens.slice(0, -1));
 	if (!rest) return null;
-	return { score: rest.score, ...rest.hits, chip: chips[0].i };
+	return { score: rest.score, ...rest.hits, chip: chips.length === 1 ? chips[0].i : null, viaChip: true };
 }
 
 /**
- * Index of the best match: highest score, earliest row on a tie.
- * Returns -1 when nothing matched.
+ * Index of the best match. Rows that match as plain text come before rows that
+ * match through the chip shorthand; then the highest score wins, and the
+ * earliest row breaks a tie. Returns -1 when nothing matched.
  */
 export function bestIndex(matches: (RowMatch | null)[]): number {
+	const better = (a: RowMatch, b: RowMatch) =>
+		a.viaChip !== b.viaChip ? !a.viaChip : a.score > b.score;
 	let best = -1;
 	matches.forEach((match, i) => {
-		if (match && (best < 0 || match.score > matches[best]!.score)) best = i;
+		if (match && (best < 0 || better(match, matches[best]!))) best = i;
 	});
 	return best;
 }

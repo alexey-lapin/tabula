@@ -77,10 +77,29 @@ test('chip labels compare case-insensitively and whole, not as prefixes', () => 
 	assert.deepEqual(run('proc ua').hits, []);
 });
 
-test('the shorthand needs exactly one chip with that label', () => {
+test('a chip label shared by several chips matches the row but selects none', () => {
 	const row: SearchRow = { label: 'status', desc: '', path: [], chips: ['all', 'dev', 'all'] };
-	assert.equal(matchRow(row, ['status', 'all']), null);
+	const shared = matchRow(row, ['status', 'all'])!;
+	assert.equal(shared.chip, null);
+	assert.equal(shared.viaChip, true);
 	assert.equal(matchRow(row, ['status', 'dev'])!.chip, 1);
+});
+
+test('plain-text matches rank above shorthand matches', () => {
+	const shorthand: SearchRow = { label: 'status', desc: '', path: [], chips: ['uat'] };
+	const plain: SearchRow = { label: 'status service', desc: '', path: ['uat'], chips: [] };
+	const tokens = ['status', 'uat'];
+	const matches = [matchRow(shorthand, tokens), matchRow(plain, tokens)];
+	assert.ok(matches[0]!.score > matches[1]!.score);
+	assert.equal(bestIndex(matches), 1);
+});
+
+test('spans mark the original text when lowercasing changes its length', () => {
+	const row: SearchRow = { label: 'İstanbul', desc: '', path: [], chips: [] };
+	const m = matchRow(row, tokenize('stan'))!;
+	assert.equal(row.label.slice(m.label[0].start, m.label[0].end), 'stan');
+	const whole = matchRow(row, tokenize('İs'))!;
+	assert.equal(row.label.slice(whole.label[0].start, whole.label[0].end), 'İs');
 });
 
 test('a row that matches as plain text wins over the shorthand', () => {
