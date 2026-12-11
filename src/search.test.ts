@@ -137,3 +137,11 @@ test('card-name spans are reported per path entry', () => {
 	const m = matchRow({ label: 'x', desc: '', path: ['repo', 'lib repo'], chips: [] }, ['repo'])!;
 	assert.deepEqual(m.path, [[{ start: 0, end: 4 }], [{ start: 4, end: 8 }]]);
 });
+
+test('Greek final and medial sigma match each other', () => {
+	const row: SearchRow = { label: 'ΟΣ', desc: '', path: [], chips: ['ΟΣ'] };
+	assert.ok(matchRow(row, tokenize('ος')));
+	assert.ok(matchRow(row, tokenize('οσ')));
+	const status: SearchRow = { label: 'status', desc: '', path: [], chips: ['ΟΣ'] };
+	assert.equal(matchRow(status, tokenize('status ος'))!.chip, 0);
+});

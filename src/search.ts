@@ -39,7 +39,8 @@ const WORDISH = /[\p{L}\p{N}]/u;
  * Lowercases text one character at a time and records, for each code unit of
  * the result, where its character starts in the original. Lowercasing can
  * change length ("İ" becomes two code units), so offsets found in the folded
- * text have to be mapped back before they mark the original.
+ * text have to be mapped back before they mark the original. Queries and
+ * fields both go through it, so they always compare like with like.
  */
 interface Folded {
 	text: string;
@@ -52,7 +53,9 @@ function fold(text: string): Folded {
 	const at: number[] = [];
 	let i = 0;
 	for (const ch of text) {
-		const lower = ch.toLowerCase();
+		// Per-character lowercasing cannot see word ends, so Greek final sigma
+		// (ς) and medial sigma (σ) fold to the same letter on both sides
+		const lower = ch === 'ς' ? 'σ' : ch.toLowerCase();
 		out += lower;
 		for (let k = 0; k < lower.length; k++) at.push(i);
 		i += ch.length;
