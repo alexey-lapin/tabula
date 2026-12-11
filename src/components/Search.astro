@@ -1,12 +1,12 @@
 ---
-// Search over the rendered links, floating on the title's first line so it
-// takes no layout space. Where the full field would cover the title, it
-// collapses to a button in the gutter above the title and opens on demand.
-// The markup ships hidden and the script reveals it once wired up, so without
-// JavaScript the page is unchanged.
+// Search over the rendered links. At rest only a button shows, in the gutter
+// above the title. Typing, / or the button opens the field, which floats on
+// the title's first line so it never takes layout space. The markup ships
+// hidden and the script reveals it once wired up, so without JavaScript the
+// page is unchanged.
 ---
 
-<div class="search" data-search data-fit="wide" hidden>
+<div class="search" data-search hidden>
 	<button type="button" class="trigger" aria-label="Search" data-search-trigger>
 		<svg viewBox="0 0 24 24" aria-hidden="true">
 			<circle cx="11" cy="11" r="7"></circle>
@@ -270,10 +270,10 @@
 			update();
 		});
 
-		// Placement. The field floats over the title row. It stays shown at rest
-		// ("wide") only when its full-size box clears the title text, the lede and
-		// the theme toggle; otherwise ("compact") a gutter button stands in for it
-		// and the field shows while it is open: focused, or holding a query.
+		// Placement. The field floats over the title row and shows only while it is
+		// open: focused, or holding a query. Its width is measured: beside the title
+		// text when there is room (so the title stays readable), otherwise as wide as
+		// the row allows over the title, clear of the theme toggle either way.
 		const row = root.parentElement!;
 		const floatBox = root.querySelector<HTMLElement>('.float')!;
 		const title = document.querySelector<HTMLElement>('[data-hero-title]');
@@ -312,9 +312,8 @@
 			const restBox = new DOMRect(center - restWidth / 2, top - 4, restWidth, height + 8);
 			const ledeHit = lede ? overlaps(lede.getBoundingClientRect(), restBox) : false;
 
-			const wide = restWidth >= MIN_WIDTH && !ledeHit;
-			root.dataset.fit = wide ? 'wide' : 'compact';
-			const width = wide ? restWidth : openWidth;
+			const beside = restWidth >= MIN_WIDTH && !ledeHit;
+			const width = beside ? restWidth : openWidth;
 			root.style.setProperty('--search-width', `${width}px`);
 			root.classList.toggle('is-tight', width < 340);
 		};
@@ -327,15 +326,16 @@
 			input!.focus();
 		}
 
-		/** Leaves an empty field: compact goes back to its button, wide just blurs */
+		/** Folds an empty field away and returns focus to the button */
 		function close() {
 			setOpen(false);
-			if (root!.dataset.fit === 'compact') trigger!.focus();
-			else input!.blur();
+			trigger!.focus();
 		}
 
 		trigger.addEventListener('click', open);
-		// An empty field folds away once focus leaves it; a query keeps it open
+		// Open follows the field itself, whatever focused it: focus opens it, and an
+		// empty field folds away once focus leaves it; a query keeps it open
+		input.addEventListener('focus', () => setOpen(true));
 		input.addEventListener('blur', () => {
 			if (!input.value) setOpen(false);
 		});
@@ -362,13 +362,13 @@
 		z-index: 5;
 	}
 
-	/* Compact and closed: kept in layout (for measuring) but not shown or focusable */
-	.search[data-fit='compact']:not(.is-open) .float {
+	/* Closed: kept in layout (for measuring) but not shown or focusable */
+	.search:not(.is-open) .float {
 		visibility: hidden;
 	}
 
 	.trigger {
-		display: none;
+		display: flex;
 		position: absolute;
 		left: 0;
 		/* End 2px above the title, inside the page's top gutter */
@@ -399,10 +399,6 @@
 		stroke: currentColor;
 		stroke-width: 2;
 		stroke-linecap: round;
-	}
-
-	.search[data-fit='compact'] .trigger {
-		display: flex;
 	}
 
 	.field {
@@ -469,9 +465,11 @@
 	}
 
 	@media (min-width: 900px) {
-		/* The gutter is 72px here: center the button in it */
+		/* Line up with the theme toggle (top 32px, 42px tall) across the page; the
+		   72px gutter leaves the title's glyphs clear even though the box dips 3px
+		   into the title row */
 		.trigger {
-			bottom: calc(100% + 14px);
+			bottom: calc(100% - 3px);
 		}
 	}
 
